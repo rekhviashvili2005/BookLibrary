@@ -1,0 +1,131 @@
+﻿@page "/books/random"
+@rendermode InteractiveServer
+
+@using BookLibrary.Models
+@using BookLibrary.Services
+@using MudBlazor
+@inject IBookService BookService
+
+<PageTitle> Random book</PageTitle>
+
+<MudText Typo="Typo.h4" class="mb-2">რენდომ წიგნი</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" class="mb-6">
+    სულ წაუკითხავია: @_unreadCount წიგნი
+</MudText>
+
+<MudButton Variant="Variant.Filled"
+           Color="Color.Primary"
+           Size="Size.Large"
+           StartIcon="@Icons.Material.Filled.Shuffle"
+           OnClick="GetRandom"
+           Disabled="_loading">
+
+
+
+@if (_loading)
+    {
+        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+        <span>ეძებს...</span>
+    }
+    else
+    {
+        <span>აირჩიე რენდომ წიგნი</span>
+    }
+</MudButton>
+
+@if (_noBooks)
+{
+    <MudPaper Elevation="2" Class="pa-6 mt-6 text-center">
+        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" 
+                 Color="Color.Success" Size="Size.Large" />
+        <MudText Typo="Typo.h6" Class="mt-4">
+            ყველა წიგნი წაკითხულია! 
+        </MudText>
+    </MudPaper>
+}
+
+@if (_book != null)
+{
+    <MudCard Elevation="3" Class="mt-6" Style="max-width: 500px;">
+        <MudCardHeader>
+            <CardHeaderContent>
+                <MudText Typo="Typo.h5">@_book.Title</MudText>
+                <MudText Typo="Typo.subtitle1" Color="Color.Secondary">
+                    @_book.Author
+                </MudText>
+            </CardHeaderContent>
+            <CardHeaderActions>
+                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined">
+                    @_book.Genre
+                </MudChip>
+            </CardHeaderActions>
+        </MudCardHeader>
+        <MudCardContent>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Size="Size.Small" />
+                @_book.PublishedYear
+            </MudText>
+            @if (!string.IsNullOrEmpty(_book.Description))
+            {
+                <MudText Typo="Typo.body2">@_book.Description</MudText>
+            }
+        </MudCardContent>
+        <MudCardActions>
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Success"
+                       StartIcon="@Icons.Material.Filled.CheckCircle"
+                       OnClick="MarkAsRead">
+                წაკითხულად მონიშვნა
+            </MudButton>
+            <MudButton Variant="Variant.Text"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Shuffle"
+                       OnClick="GetRandom">
+                სხვა წიგნი
+            </MudButton>
+        </MudCardActions>
+    </MudCard>
+}
+
+@code {
+    private Book? _book;
+    private bool _loading = false;
+    private bool _noBooks = false;
+    private int _unreadCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var stats = await BookService.GetStatsAsync();
+        _unreadCount = stats.Unread;
+    }
+
+    private async Task GetRandom()
+    {
+        _loading = true;
+        _noBooks = false;
+        _book = null;
+
+        var result = await BookService.GetRandomUnreadBookAsync();
+
+        if (result == null)
+            _noBooks = true;
+        else
+            _book = result;
+
+        _loading = false;
+    }
+
+    private async Task MarkAsRead()
+    {
+        if (_book == null) return;
+
+        await BookService.ToggleReadStatusAsync(_book.Id);
+        _book = null;
+
+        var stats = await BookService.GetStatsAsync();
+        _unreadCount = stats.Unread;
+
+        if (_unreadCount == 0)
+            _noBooks = true;
+    }
+}

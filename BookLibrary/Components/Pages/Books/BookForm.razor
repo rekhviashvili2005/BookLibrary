@@ -1,0 +1,178 @@
+﻿@page "/books/add"
+@page "/books/edit/{Id:int}"
+@rendermode InteractiveServer
+@using BookLibrary.Models
+@using BookLibrary.Services
+@using MudBlazor
+@inject IBookService BookService
+@inject NavigationManager NavigationManager
+
+<PageTitle>@(IsEditMode ? "წიგნის რედაქტირება" : "წიგნის დამატება")</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-6">
+    @(IsEditMode ? " წიგნის რედაქტირება" : " ახალი წიგნი")
+</MudText>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <EditForm Model="_book" OnValidSubmit="HandleSubmit">
+        <DataAnnotationsValidator />
+
+        <MudPaper Elevation="2" Class="pa-6">
+            <MudGrid>
+
+                <MudItem xs="12" md="6">
+                    <MudText Typo="Typo.subtitle2" Class="mb-1">სათაური *</MudText>
+
+                    <MudTextField @bind-Value="_book.Title"
+                                  Variant="Variant.Outlined" />
+                </MudItem>
+
+
+                <MudItem xs="12" md="6">
+                    <MudText Typo="Typo.subtitle2" Class="mb-1">ავტორი *</MudText>
+
+                    <MudTextField @bind-Value="_book.Author"
+                                  Variant="Variant.Outlined" />
+                </MudItem>
+
+
+                <MudItem xs="12" md="6">
+                    <MudText Typo="Typo.subtitle2" Class="mb-1">ჟანრი *</MudText>
+
+                    <MudSelect T="string"
+                               @bind-Value="_book.Genre"
+                               
+                               ValueExpression="@(() => _book.Genre)"
+                               Variant="Variant.Outlined">
+                        @foreach (var genre in _genreOptions)
+                        {
+                            <MudSelectItem Value="@genre">@genre</MudSelectItem>
+                        }
+
+
+                    </MudSelect>
+                    <MudText>Genre: @_book.Genre</MudText>
+                </MudItem>
+
+
+
+
+                <MudItem xs="12" md="6">
+                    <MudText Typo="Typo.subtitle2" Class="mb-1">გამოცემის წელი *</MudText>
+
+                    <MudNumericField @bind-Value="_book.PublishedYear"
+                                     Variant="Variant.Outlined"
+                                     Min="1000"
+                                     Max="2100" />
+                </MudItem>
+
+
+                <MudItem xs="12">
+                    <MudText Typo="Typo.subtitle2" Class="mb-1">აღწერა</MudText>
+
+                    <MudTextField @bind-Value="_book.Description"
+                                  Variant="Variant.Outlined"
+                                  Lines="4" />
+                </MudItem>
+
+            </MudGrid>
+
+            <MudStack Row="true" Spacing="2" Class="mt-6">
+                <MudButton ButtonType="ButtonType.Submit"
+                           Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Save"
+                           Disabled="_saving">
+                    @if (_saving)
+                    {
+                        <MudProgressCircular Size="Size.Small" 
+                                             Indeterminate="true" 
+                                             Class="mr-2" />
+                        <span>ინახება...</span>
+                    }
+                    else
+                    {
+                        <span>@(IsEditMode ? "შენახვა" : "დამატება")</span>
+                    }
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Secondary"
+                           StartIcon="@Icons.Material.Filled.Cancel"
+                           Href="/books">
+                    გაუქმება
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private Book _book = new();
+    private bool _loading = true;
+    private bool _saving = false;
+    private bool IsEditMode => Id.HasValue;
+
+    // წინასწარ განსაზღვრული ჟანრების სია
+    private readonly List<string> _genreOptions = new()
+    {
+        "მხატვრული",
+        "არამხატვრული",
+        "მეცნიერება",
+        "ისტორია",
+        "ბიოგრაფია",
+        "სპორტი",
+        "ტექნოლოგია",
+        "ფილოსოფია",
+        "ფსიქოლოგია",
+        "ეკონომიკა",
+        "სამართალი",
+        "პოეზია",
+        "სხვა",
+        "თვითგანვითარება"
+    };
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (IsEditMode)
+        {
+            var book = await BookService.GetBookByIdAsync(Id!.Value);
+            if (book == null)
+            {
+                NavigationManager.NavigateTo("/books");
+                return;
+            }
+            _book = book;
+        }
+        _loading = false;
+    }
+
+    private async Task HandleSubmit()
+    {
+        _saving = true;
+        try
+        {
+            if (IsEditMode)
+                await BookService.UpdateBookAsync(_book);
+            else
+                await BookService.CreateBookAsync(_book);
+
+            NavigationManager.NavigateTo("/books");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"შეცდომა: {ex.Message}");
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

@@ -1,0 +1,367 @@
+﻿@page "/books"
+@page "/"
+@rendermode InteractiveServer
+@using BookLibrary.Models
+@using BookLibrary.Services
+@using MudBlazor
+
+@inject IBookService BookService
+@inject NavigationManager NavigationManager
+
+<PageTitle>წიგნები</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4"> ბიბლიოთეკა</MudText>
+
+<!-- ── Search & Filter ──────────────────────────────── -->
+<MudPaper Elevation="2" Class="pa-4 mb-4">
+    <MudGrid>
+        <MudItem xs="12" md="4">
+            <MudTextField @bind-Value="_searchTerm"
+                          Label="ძიება (სათაური, ავტორი, ჟანრი)"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="true"
+                          DebounceInterval="300"
+                          OnDebounceIntervalElapsed="LoadBooks"
+                          Clearable="true" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudSelect Value="_selectedGenre"
+                   Label="ჟანრი"
+                   Clearable="true"
+                   T="string"
+                   ValueChanged="OnFilterChanged">
+                @foreach (var genre in _genres)
+                {
+                    <MudSelectItem Value="@genre">@genre</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudSelect Value="_selectedYear"
+                   Label="წელი"
+                   Clearable="true"
+                   T="int?"
+                   ValueChanged="OnYearChanged">
+                @foreach (var year in _years)
+                {
+                    <MudSelectItem Value="@((int?)year)">@year</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="2" Class="d-flex align-center">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Secondary"
+                       OnClick="ResetFilters"
+                       FullWidth="true">
+                გასუფთავება
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<!-- ── Toolbar ──────────────────────────────────────── -->
+<MudStack Row="true" AlignItems="AlignItems.Center" 
+          Justify="Justify.SpaceBetween" Class="mb-3">
+    <MudText Typo="Typo.body2" Color="Color.Secondary">
+        @* @if (!_loading)
+        {
+            <span>სულ: @_totalCount წიგნი</span>
+        } *@
+        @if (_loading)
+        {
+            // <MudText>იტვირთება...</MudText>
+            
+        }
+         else
+        {
+            <MudText typo="Typo.body2" Color="Color.Secondary">
+                სულ: @_totalBooks წიგნი |
+                წაკითხული: @_readBooks |
+                წასაკითხი: @_unreadBooks
+            </MudText>
+
+        } 
+
+    </MudText>
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Add"
+               Href="/books/add">
+        წიგნის დამატება
+    </MudButton>
+</MudStack>
+
+<!-- ── Loading ──────────────────────────────────────── -->
+@if (_loading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-4" />
+    <MudGrid>
+        @for (int i = 0; i < 8; i++)
+        {
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="200px" />
+            </MudItem>
+        }
+    </MudGrid>
+}
+else if (!_books.Any())
+{
+    <!-- ── ცარიელი სია ────────────────────────────────── -->
+    <MudPaper Elevation="0" Class="pa-12 text-center">
+        <MudIcon Icon="@Icons.Material.Filled.MenuBook" 
+                 Size="Size.Large" Color="Color.Secondary" />
+        <MudText Typo="Typo.h6" Class="mt-4">წიგნები არ მოიძებნა</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   Href="/books/add" Class="mt-4"
+                   StartIcon="@Icons.Material.Filled.Add">
+            პირველი წიგნის დამატება
+        </MudButton>
+    </MudPaper>
+}
+else
+{
+    <MudGrid>
+        @foreach (var book in _books)
+        {
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudCard Elevation="2" Class="h-100">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">@book.Title</MudText>
+                            <MudText Typo="Typo.subtitle2" 
+                                     Color="Color.Secondary">
+                                @book.Author
+                            </MudText>
+                        </CardHeaderContent>
+                        <CardHeaderActions>
+                            <MudChip T="string" Size="Size.Small" 
+                                     Color="Color.Primary" 
+                                     Variant="Variant.Outlined">
+                                @book.Genre
+                            </MudChip>
+                        </CardHeaderActions>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            <MudIcon Icon="@Icons.Material.Filled.CalendarToday" 
+                                     Size="Size.Small" />
+                            @book.PublishedYear
+                        </MudText>
+                        @if (!string.IsNullOrEmpty(book.Description))
+                        {
+                            <MudText Typo="Typo.body2" Class="mt-2">
+                                @(book.Description.Length > 100
+                                    ? book.Description[..100] + "…"
+                                    : book.Description)
+                            </MudText>
+                        }
+                    </MudCardContent>
+
+
+                    @* esec exla dvamate flex-wrap *@
+                    <MudCardActions Class="flex-wrap"> 
+                        <MudButton Variant="Variant.Text"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Edit"
+                                   Href="@($"/books/edit/{book.Id}")">
+                            რედაქტირება
+                        </MudButton>
+                        <MudButton Variant="Variant.Text"
+                                   Color="Color.Error"
+                                   StartIcon="@Icons.Material.Filled.Delete"
+                                   OnClick="@(() => DeleteBook(book))">
+                            წაშლა
+                        </MudButton>
+                        
+                        @*
+                        ეხლაა დავამატე *@
+                        <MudButton Variant="Variant.Text"
+                                    Color="@(book.IsRead ? Color.Success : Color.Default)"
+                                    StartIcon="@(book.IsRead ? Icons.Material.Filled.CheckCircle : Icons.Material.Outlined.RadioButtonChecked)"
+                                    OnClick="@(() => ToggleRead(book))">
+                                    @(book.IsRead ? "წაკითხულია" : "არ არის წაკითხული")
+                         </MudButton>
+
+
+
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+
+
+    @* სორტირების ეს ქვედა *@
+
+    <MudPaper Elevation="1" Class="pa-3 mt-4">
+        <MudStack Row="true" AlignItems="AlignItems.Center" 
+                  Justify="Justify.SpaceBetween">
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                <MudText Typo="Typo.body2">დალაგება:</MudText>
+                @foreach (var sort in _sortOptions)
+                {
+                    <MudChip T="string"
+                             Color="@(_sortBy == sort.Key ? Color.Primary : Color.Default)"
+                             OnClick="@(() => SetSort(sort.Key))"
+                             Size="Size.Small">
+                        @sort.Value
+                    </MudChip>
+                }
+            </MudStack>
+             <MudPagination Count="@_totalPages"
+                           Selected="@_currentPage"
+                           SelectedChanged="OnPageChanged"
+                           Color="Color.Primary"
+                           ShowFirstButton="true"
+                           ShowLastButton="true" /> 
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    private IEnumerable<Book> _books = [];
+    private IEnumerable<string> _genres = [];
+    private IEnumerable<int> _years = [];
+    private bool _loading = true;
+    private int _totalCount;
+    private int _currentPage = 1;
+    private const int PageSize = 9;
+    private int _totalPages => (int)Math.Ceiling(_totalCount / (double)PageSize);
+
+    private string _searchTerm = "";
+    private string? _selectedGenre;
+    private int? _selectedYear;
+    private string _sortBy = "Title";
+    private bool _sortDescending = false;
+
+    private int _totalBooks;
+    private int _readBooks;  //es sami statistikistvis davamate 
+    private int _unreadBooks;
+
+    private readonly Dictionary<string, string> _sortOptions = new()
+    {
+        ["Title"] = "სათაური",
+        ["Author"] = "ავტორი",
+        ["PublishedYear"] = "წელი",
+        ["Genre"] = "ჟანრი"
+    };
+
+    // protected override async Task OnInitializedAsync()
+    // {
+    //    await Task.WhenAll(LoadFiltersAsync(), LoadBooks(), LoadStats()); // LoadStats() დავამატე
+    //     await LoadFiltersAsync();
+    //     await LoadBooks();
+    //     await LoadStats();
+    // }
+
+
+    protected override Task OnInitializedAsync()
+    {
+        _ = LoadDataAsync();
+        return Task.CompletedTask;
+    }
+
+    private async Task LoadDataAsync()
+    {
+        await LoadFiltersAsync();
+        await LoadBooks();
+        await LoadStats();
+        StateHasChanged();
+    }
+
+    private async Task LoadBooks()
+    {
+        _loading = true;
+        StateHasChanged();
+        try
+        {
+            var result = await BookService.GetBooksAsync(
+                _searchTerm, _selectedGenre, _selectedYear,
+                _sortBy, _sortDescending, _currentPage, PageSize);
+            _books = result.Books;
+            _totalCount = result.TotalCount;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadFiltersAsync()
+    {
+        _genres = await BookService.GetGenresAsync();
+        _years = await BookService.GetPublishedYearsAsync();
+    }
+
+    private async Task OnFilterChanged(string value)
+    {
+        _selectedGenre = value;
+        _currentPage = 1;
+        await LoadBooks();
+    }
+
+    private async Task OnYearChanged(int? value)
+    {
+        _selectedYear = value;
+        _currentPage = 1;
+        await LoadBooks();
+    }
+
+    private async Task OnPageChanged(int page)
+    {
+        _currentPage = page;
+        await LoadBooks();
+    }
+
+    private async Task ResetFilters()
+    {
+        _searchTerm = "";
+        _selectedGenre = null;
+        _selectedYear = null;
+        _sortBy = "Title";
+        _sortDescending = false;
+        _currentPage = 1;
+        await LoadBooks();
+    }
+
+    private async Task SetSort(string column)
+    {
+        if (_sortBy == column)
+            _sortDescending = !_sortDescending;
+        else
+        {
+            _sortBy = column;
+            _sortDescending = false;
+        }
+        _currentPage = 1;
+        await LoadBooks();
+    }
+
+    private async Task DeleteBook(Book book)
+    {
+        var success = await BookService.DeleteBookAsync(book.Id);
+        if (success)
+        {
+            await LoadFiltersAsync();
+            await LoadBooks();
+        }
+    }
+
+    private async Task LoadStats()
+    { //ეს შევცავლე ცოტა სხვანაირადა
+        var (total, read, unread) = await BookService.GetStatsAsync();
+        _totalBooks = total;
+        _readBooks = read;
+        _unreadBooks = unread;
+    }
+
+    private async Task ToggleRead(Book book)
+    {
+        await BookService.ToggleReadStatusAsync(book.Id);
+        book.IsRead = !book.IsRead;
+       // await LoadStats();// es davamate 
+        StateHasChanged();
+
+    }
+}

@@ -1,0 +1,215 @@
+﻿@page "/books/unread"
+@rendermode InteractiveServer
+@using BookLibrary.Models
+@using BookLibrary.Services
+@using MudBlazor
+@inject IBookService BookService
+
+<PageTitle>წაუკითხავი წიგნები</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">📖 წაუკითხავი წიგნები</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    სულ წაუკითხავია: @_totalCount წიგნი
+</MudText>
+
+@if (_loading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-4" />
+    <MudGrid>
+        @for (int i = 0; i < 8; i++)
+        {
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="200px" />
+            </MudItem>
+        }
+    </MudGrid>
+}
+else if (!_books.Any())
+{
+    <MudPaper Elevation="0" Class="pa-12 text-center">
+        <MudIcon Icon="@Icons.Material.Filled.CheckCircle"
+                 Size="Size.Large" Color="Color.Success" />
+        <MudText Typo="Typo.h6" Class="mt-4">
+            ყველა წიგნი წაკითხულია! 
+        </MudText>
+    </MudPaper>
+}
+else
+{
+    <MudGrid>
+        @foreach (var book in _books)
+        {
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudCard Elevation="2" Class="h-100">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">@book.Title</MudText>
+                            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">
+                                @book.Author
+                            </MudText>
+                        </CardHeaderContent>
+                        <CardHeaderActions>
+                            <MudChip T="string" Size="Size.Small"
+                                     Color="Color.Primary"
+                                     Variant="Variant.Outlined">
+                                @book.Genre
+                            </MudChip>
+                        </CardHeaderActions>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            <MudIcon Icon="@Icons.Material.Filled.CalendarToday"
+                                     Size="Size.Small" />
+                            @book.PublishedYear
+                        </MudText>
+                        @if (!string.IsNullOrEmpty(book.Description))
+                        {
+                            <MudText Typo="Typo.body2" Class="mt-2">
+                                @(book.Description.Length > 100
+                                                    ? book.Description[..100] + "…"
+                                                    : book.Description)
+                </MudText>
+                                }
+                    </MudCardContent>
+                    <MudCardActions>
+                        @* <MudButton Variant="Variant.Text"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Edit"
+                                   Href="@($"/books/edit/{book.Id}")">
+                            რედაქტირება
+                        </MudButton> *@
+                        <MudButton Variant="Variant.Text"
+                                   Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Filled.Edit"
+                                   Href="@($"/books/edit/{book.Id}")">
+                            რედაქტირება
+                        </MudButton>
+                        @* <MudButton Variant="Variant.Filled"
+                                   Color="Color.Success"
+                                   StartIcon="@Icons.Material.Filled.CheckCircle"
+                                   OnClick="@(() => MarkAsRead(book))">
+                            წაკითხულად მონიშვნა
+                        </MudButton> *@
+
+                        <MudButton Variant="Variant.Text"
+                                    Size="Size.Small"
+                                    Color="Color.Success"
+                                    StartIcon="@Icons.Material.Filled.CheckCircle"
+                                    OnClick="@(() => MarkAsRead(book))">
+                            წაკითხულად მონიშნვა
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+
+    <MudPaper Elevation="1" Class="pa-3 mt-4">
+        <MudStack Row="true" AlignItems="AlignItems.Center"
+                  Justify="Justify.SpaceBetween">
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                <MudText Typo="Typo.body2">დალაგება:</MudText>
+                @foreach (var sort in _sortOptions)
+                {
+                    <MudChip T="string"
+                             Color="@(_sortBy == sort.Key ? Color.Primary : Color.Default)"
+                             OnClick="@(() => SetSort(sort.Key))"
+                             Size="Size.Small">
+                        @sort.Value
+                    </MudChip>
+                }
+            </MudStack>
+            <MudPagination Count="@_totalPages"
+                           Selected="@_currentPage"
+                           SelectedChanged="OnPageChanged"
+                           Color="Color.Primary"
+                           ShowFirstButton="true"
+                           ShowLastButton="true" />
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    private IEnumerable<Book> _books = [];
+    private bool _loading = true;
+    private int _totalCount;
+    private int _currentPage = 1;
+    private const int PageSize = 8;
+    private int _totalPages => (int)Math.Ceiling(_totalCount / (double)PageSize);
+
+    private string _sortBy = "Title";
+    private bool _sortDescending = false;
+
+    private readonly Dictionary<string, string> _sortOptions = new()
+    {
+        ["Title"] = "სათაური",
+        ["Author"] = "ავტორი",
+        ["PublishedYear"] = "წელი"
+    };
+    // /@
+    // protected override Task OnInitializedAsync()
+    // {
+    //     _ = LoadBooks();
+    //     return Task.CompletedTask;
+    // }
+
+
+    // private async Task LoadDataAsync()
+    // {
+    //    await LoadFiltersAsync();
+    //     await LoadBooks();
+    //     await LoadStats();
+    //     StateHasChanged();
+    // }@/
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBooks();
+    }
+    
+    
+
+
+    private async Task LoadBooks()
+    {
+        _loading = true;
+        StateHasChanged();
+        try
+        {
+            var result = await BookService.GetUnreadBooksAsync(
+                _sortBy, _sortDescending, _currentPage, PageSize);
+            _books = result.Books;
+            _totalCount = result.TotalCount;
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged(); // es axalia 4/23/2026
+        }
+    }
+
+    private async Task MarkAsRead(Book book)
+    {
+        await BookService.ToggleReadStatusAsync(book.Id);
+        await LoadBooks();
+    }
+
+    private async Task OnPageChanged(int page)
+    {
+        _currentPage = page;
+        await LoadBooks();
+    }
+
+    private async Task SetSort(string column)
+    {
+        if (_sortBy == column)
+            _sortDescending = !_sortDescending;
+        else
+        {
+            _sortBy = column;
+            _sortDescending = false;
+        }
+        _currentPage = 1;
+        await LoadBooks();
+    }
+}
